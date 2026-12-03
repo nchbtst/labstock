@@ -60,7 +60,7 @@ export function needsReauth(code) { return REAUTH.indexOf(code) !== -1; }
 let onReauth = null;
 export function setReauthHandler(fn) { onReauth = fn; }
 
-const LONG_ACTIONS = new Set(['photo.upload', 'import.commit', 'import.preview']);
+const LONG_ACTIONS = new Set(['photo.upload', 'doc.upload', 'import.commit', 'import.preview']);
 
 export async function call(action, payload) {
   if (!CFG.GAS_URL || CFG.GAS_URL.indexOf('PASTE-YOUR') !== -1) {
@@ -134,6 +134,15 @@ export const api = {
 
   settingsAdd:    (type, value) => call('settings.add', { type, value }),
   settingsRemove: (type, value) => call('settings.remove', { type, value }),
+  settingsRename:  (type, value, newValue) => call('settings.rename', { type, value, newValue }),
+  settingsReorder: (type, values) => call('settings.reorder', { type, values }),
+
+  historySearch: (p) => call('history.search', p),
+  docList:   (ownerType, ownerId) => call('doc.list', { ownerType, ownerId }),
+  docUpload: (p) => call('doc.upload', p),
+  docDelete: (docId) => call('doc.delete', { docId }),
+  stocktakeList: (session) => call('stocktake.list', { session }),
+  stocktakeMark: (session, marks) => call('stocktake.mark', { session, marks }),
 
   placeSave:    (p)   => call('place.save', p),
   placeDelete:  (placeId) => call('place.delete', { placeId }),

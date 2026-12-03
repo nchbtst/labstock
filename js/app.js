@@ -1,7 +1,7 @@
 /* ══════════════════════════════════════════════════════════════════════════
    app.js — จุดเริ่มต้น: ล็อกอิน · เมนู · เปลี่ยนหน้า · ซิงก์ข้อมูล
    ══════════════════════════════════════════════════════════════════════════ */
-import { api, hasSession, getUser, clearSession, setReauthHandler, isAdmin } from './api.js';
+import { api, hasSession, getUser, clearSession, setReauthHandler, isAdmin, can } from './api.js';
 import { sync, loadLocal, onStatus, syncState, resetModel, M } from './data.js';
 import { clearSnapshot } from './store.js';
 import { $, esc, icon, toast, installImgFallback } from './ui.js';
@@ -14,6 +14,8 @@ import * as itemsPage from './pages/items.js';
 import * as importPage from './pages/import.js';
 import * as usersPage from './pages/users.js';
 import * as accountPage from './pages/account.js';
+import * as historyPage from './pages/history.js';
+import * as stocktakePage from './pages/stocktake.js';
 
 const CFG = window.APP_CONFIG;
 const PAGES = {
@@ -21,6 +23,8 @@ const PAGES = {
   item:    { mod: openPage,    label: 'เปิดรายการ', icon: icon.list, hidden: true },
   map:     { mod: mapPage,     label: 'แผนผัง',  icon: icon.map },
   items:   { mod: itemsPage,   label: 'รายการ',  icon: icon.list },
+  history: { mod: historyPage, label: 'ประวัติ', icon: icon.history, staff: true },
+  stocktake: { mod: stocktakePage, label: 'ตรวจนับ', icon: icon.clipboard, staff: true },
   import:  { mod: importPage,  label: 'นำเข้า',  icon: icon.upload, admin: true },
   users:   { mod: usersPage,   label: 'ผู้ใช้',   icon: icon.users,  admin: true },
   account: { mod: accountPage, label: 'ตั้งค่า',  icon: icon.gear }
@@ -56,7 +60,7 @@ function startApp(fresh) {
   $('#who').title = u.username;
 
   $('#nav').innerHTML = Object.entries(PAGES)
-    .filter(([, p]) => !p.hidden && (!p.admin || isAdmin()))
+    .filter(([, p]) => !p.hidden && (!p.admin || isAdmin()) && (!p.staff || can('staff')))
     .map(([k, p]) => `<a href="#/${k}" data-nav="${k}">${p.icon}<span>${esc(p.label)}</span></a>`).join('');
 
   route();
@@ -83,7 +87,7 @@ function parseHash() {
 function route() {
   if (!hasSession()) return;
   let { page, params } = parseHash();
-  if (!PAGES[page] || (PAGES[page].admin && !isAdmin())) { page = 'home'; params = {}; }
+  if (!PAGES[page] || (PAGES[page].admin && !isAdmin()) || (PAGES[page].staff && !can('staff'))) { page = 'home'; params = {}; }
 
   if (destroy) { try { destroy(); } catch (e) { console.error(e); } destroy = null; }
   // กรอบใหม่ทุกครั้ง เพื่อให้ตัวรับเหตุการณ์ของหน้าเดิมหายไปพร้อมกรอบ

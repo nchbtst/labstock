@@ -525,3 +525,42 @@ dialog.lightbox .x { color: #fff; }
 #print-area.labels { page: labels; }
 @page labels { size: A4 portrait; margin: 8mm; }
 @media print { #print-area.labels .lbl-sheet { gap: 0; } #print-area.labels { font-size: inherit; } }
+
+/* ── เฟส 4: เอกสารแนบ · ประวัติรวม · ตรวจนับ · ตัวเลือกในตั้งค่า ─────────────── */
+.doc-link { display: inline-flex; align-items: center; gap: .35rem; margin: 0 .8rem .2rem 0; }
+.doc-add { margin-bottom: 1rem; }
+.doc-list { list-style: none; margin: 0 0 .8rem; padding: 0; display: grid; gap: .45rem; }
+.doc-list li { position: relative; background: var(--card-sunk); border-radius: var(--r); padding: .6rem .8rem; padding-right: 4.5rem; }
+.doc-list .link-btn { position: absolute; right: .7rem; top: .6rem; }
+.doc-main { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.doc-sub { font-size: .82rem; margin-top: .15rem; word-break: break-all; }
+
+.hist-filter .hf-grid { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.hist-filter .hf-q { grid-column: span 2; }
+.hist-sum { margin: .2rem 0 .8rem; }
+.hist-all .h-top { flex-wrap: wrap; }
+.head-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+
+.st-bar .tabs { margin-top: .6rem; }
+.st-meter { flex: 1; min-width: 120px; height: 10px; border-radius: 99px; background: var(--card-sunk); border: 1px solid var(--line); overflow: hidden; }
+.st-meter i { display: block; height: 100%; background: var(--petrol); transition: width .3s; }
+.st-prog { display: flex; align-items: center; gap: .8rem; margin: .7rem 0; flex-wrap: wrap; }
+.st-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .5rem; }
+.st-row { display: grid; grid-template-columns: 1fr auto auto; gap: .7rem; align-items: center; background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--r-lg); padding: .65rem .85rem; }
+.st-row.done { background: var(--card-sunk); }
+.st-btns { display: flex; gap: .4rem; flex-wrap: wrap; justify-content: flex-end; }
+.st-info .link-btn b { font-weight: 600; }
+.field.grow { flex: 1; min-width: 220px; }
+@media (max-width: 640px) {
+  .st-row { grid-template-columns: 1fr; }
+  .st-state { order: 2; } .st-btns { order: 3; justify-content: flex-start; }
+  .st-btns .btn { min-height: 44px; flex: 1; }
+  .hist-filter .hf-q { grid-column: auto; }
+}
+
+.chip-edit { display: inline-flex; align-items: center; gap: .15rem; }
+.chip-edit button { border: 0; background: none; cursor: pointer; color: var(--ink-3); padding: 0 .25rem; font-size: .95rem; line-height: 1; }
+.chip-edit button:hover { color: var(--petrol); }
+.chip-edit button svg { width: 1em; height: 1em; vertical-align: -.12em; }
+.set-tools { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .4rem; }

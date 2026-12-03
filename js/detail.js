@@ -11,6 +11,7 @@ import { photoImg } from './photo.js';
 import { moveDialog, photosDialog, lightbox } from './dialogs.js';
 import { openItemForm } from './form.js';
 import { showLabels, unitEntry } from './labels.js';
+import { docsDialog, loadDocs, docLinksHtml } from './docs.js';
 
 function reasonBox(title, label) {
   return new Promise(resolve => {
@@ -52,6 +53,7 @@ export function openDetail(key) {
 
   const m = openModal({ title: '', wide: true, className: 'detail-modal', body: '<div id="dt"></div>' });
   let tab = 'info', hist = null, histErr = '', photoIdx = 0, moreOpen = false;
+  const docs = { item: [], unit: [], key: '' };
 
   const unsub = onChange(() => {
     if (unitId && !unitOf(unitId)) { m.close(); return; }
@@ -60,6 +62,18 @@ export function openDetail(key) {
   });
   m.closed.then(unsub);
   m.el.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('act-more')) moreOpen = e.target.open; }, true);
+
+  /** เอกสารแนบ (ไม่ใช่ข้อมูลหลัก: โหลดทีหลังเงียบ ๆ — หลังบ้านรุ่นเก่าที่ยังไม่มีคำสั่งนี้ก็ไม่เป็นไร) */
+  async function loadDocList() {
+    const key = itemId + '|' + unitId;
+    docs.key = key;
+    try {
+      const [a, b] = await Promise.all([loadDocs('ITEM', itemId), unitId ? loadDocs('UNIT', unitId) : Promise.resolve([])]);
+      if (docs.key !== key) return;
+      docs.item = a; docs.unit = b;
+    } catch { return; }
+    if (m.el.isConnected) render();
+  }
 
   async function loadHistory() {
     try { hist = await api.history(unitId ? { unitId, limit: 200 } : { itemId, limit: 200 }); histErr = ''; }
@@ -119,6 +133,7 @@ export function openDetail(key) {
             ${row('ความอันตราย', esc(item.hazard))}
             ${row('การเก็บรักษา', esc(item.storage))}
             ${row('SDS', sds ? `<a href="${esc(sds)}" target="_blank" rel="noopener noreferrer">เปิดเอกสาร SDS ↗</a>` : '')}
+            ${row('เอกสารแนบ', docLinksHtml([...docs.item, ...docs.unit]))}
             ${row('หมายเหตุ', item.notes ? `<span class="pre">${esc(item.notes)}</span>` : '')}
             ${unit ? row('หมายเหตุขวด/ชิ้น', unit.notes ? `<span class="pre">${esc(unit.notes)}</span>` : '') : ''}
           </dl>
@@ -147,6 +162,8 @@ export function openDetail(key) {
     // แถวรอง: แก้ไข / รับเข้าเพิ่ม
     const sub = [`<button class="btn btn-ghost" data-act="edit">${icon.edit} แก้ไขข้อมูล</button>`];
     if (unit) sub.push(`<button class="btn btn-ghost" data-act="qr">${icon.qr} ป้าย QR</button>`);
+    sub.push(`<button class="btn btn-ghost" data-act="docs-item">${icon.clip} เอกสารของรายการ (SDS)</button>`);
+    if (unit) sub.push(`<button class="btn btn-ghost" data-act="docs-unit">${icon.clip} เอกสารของขวด/ชิ้น (ใบรับรอง)</button>`);
     if (item.status === 'ACTIVE') sub.push(`<button class="btn btn-ghost" data-act="lot">${icon.plus} รับเข้าเพิ่ม (ล็อต/ชิ้นใหม่)</button>`);
     // เมนู "อื่นๆ": งานที่ไม่ค่อยทำ/กดผิดแล้วเสียหาย แยกไว้ไม่ให้ปนกับปุ่มปกติ
     const more = [];
@@ -212,7 +229,7 @@ export function openDetail(key) {
       const photos = [...(unit ? photosOf('UNIT', unit.id) : []), ...photosOf('ITEM', item.id)];
       lightbox(photos[Number(t.dataset.big)]); return;
     }
-    if (t.dataset.switch) { unitId = t.dataset.switch; photoIdx = 0; hist = null; render(); if (tab === 'hist') loadHistory(); return; }
+    if (t.dataset.switch) { unitId = t.dataset.switch; photoIdx = 0; hist = null; docs.unit = []; render(); loadDocList(); if (tab === 'hist') loadHistory(); return; }
     if (t.dataset.cancel) {
       const reason = await reasonBox('ยกเลิกรายการนี้?', 'เหตุผลที่ยกเลิก');
       if (!reason) return;
@@ -230,6 +247,12 @@ export function openDetail(key) {
     else if (act === 'edit') openItemForm({ mode: 'edit', itemId, unitId });
     else if (act === 'qr' && unit) showLabels([unitEntry(unit)], 'ป้าย QR · ' + item.name);
     else if (act === 'lot') openItemForm({ mode: 'lot', itemId, placeId: unit ? unit.placeId : '' });
+    else if (act === 'docs-item' || act === 'docs-unit') {
+      const isUnit = act === 'docs-unit';
+      const dm = docsDialog({ ownerType: isUnit ? 'UNIT' : 'ITEM', ownerId: isUnit ? unitId : itemId,
+        title: (isUnit ? 'เอกสารของขวด/ชิ้น · ' : 'เอกสารของรายการ · ') + item.name, defaultKind: isUnit ? 'CERT' : 'SDS' });
+      dm.closed.then(loadDocList);
+    }
     else if (act === 'photos-item') photosDialog({ ownerType: 'ITEM', ownerId: itemId, title: 'รูปของ ' + item.name });
     else if (act === 'photos-unit') photosDialog({ ownerType: 'UNIT', ownerId: unitId, title: 'รูปเฉพาะขวด/ชิ้นนี้' });
     else if (act === 'show-map') {
@@ -250,5 +273,6 @@ export function openDetail(key) {
   });
 
   render();
+  loadDocList();
   return m;
 }

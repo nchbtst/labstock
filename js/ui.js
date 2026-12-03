@@ -238,7 +238,12 @@ export const icon = {
   print:   svg('<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="1.5"/><path d="M7 14h10v6H7z"/>'),
   check:   svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
   qr:      svg('<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 14h2M14 18h2v2M18 18h2v2"/>'),
-  checks:  svg('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>')
+  checks:  svg('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>'),
+  clip:    svg('<path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4L14.5 7"/>'),
+  history: svg('<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5"/><path d="M4 4v4.5h4.5M12 8v4.5l3 2"/>'),
+  clipboard: svg('<rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 11h7M8.5 15h5"/>'),
+  up:      svg('<path d="m6 14 6-6 6 6"/>'),
+  down:    svg('<path d="m6 10 6 6 6-6"/>')
 };
 
 /* ── รูปที่โหลดไม่ได้ → ลองลิงก์สำรอง แล้วค่อยแสดงกรอบว่าง ───────────────── */

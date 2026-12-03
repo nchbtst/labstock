@@ -5,7 +5,7 @@
      เน็ตหลุดจึงใช้ชุดที่เก็บไว้ครั้งล่าสุด (ข้อมูลของ/ที่เก็บอยู่ใน IndexedDB ตามเดิม)
    • คำขอไป Apps Script / รูปจาก Google ไม่แตะ ปล่อยผ่านเหมือนเดิม
    ══════════════════════════════════════════════════════════════════════════ */
-const CACHE = 'labstock-shell-v1';
+const CACHE = 'labstock-shell-v2';
 const PRECACHE = ['./', 'index.html', 'config.js', 'css/app.css', 'manifest.webmanifest', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => {
