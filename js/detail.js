@@ -50,7 +50,7 @@ export function openDetail(key) {
   if (!itemOf(itemId)) { toast('ไม่พบรายการนี้', 'risk'); return null; }
 
   const m = openModal({ title: '', wide: true, className: 'detail-modal', body: '<div id="dt"></div>' });
-  let tab = 'info', hist = null, histErr = '', photoIdx = 0;
+  let tab = 'info', hist = null, histErr = '', photoIdx = 0, moreOpen = false;
 
   const unsub = onChange(() => {
     if (unitId && !unitOf(unitId)) { m.close(); return; }
@@ -58,6 +58,7 @@ export function openDetail(key) {
     if (tab === 'hist') loadHistory();
   });
   m.closed.then(unsub);
+  m.el.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('act-more')) moreOpen = e.target.open; }, true);
 
   async function loadHistory() {
     try { hist = await api.history(unitId ? { unitId, limit: 200 } : { itemId, limit: 200 }); histErr = ''; }
@@ -133,24 +134,30 @@ export function openDetail(key) {
   }
 
   function actionsHtml(item, unit, live) {
-    const b = [];
+    const equip = item.kind === 'EQUIP';
+    // แถวหลัก: งานที่ทำบ่อย (เบิก/คืน/ปรับยอด/ย้าย)
+    const main = [];
     if (live) {
-      if (item.kind !== 'EQUIP') b.push(`<button class="btn" data-act="USE">เบิกใช้</button>`,
+      if (!equip) main.push(`<button class="btn" data-act="USE">− เบิกใช้</button>`,
         `<button class="btn btn-ghost" data-act="RETURN">คืน</button>`,
         `<button class="btn btn-ghost" data-act="ADJUST">ปรับยอด</button>`);
-      b.push(`<button class="btn ${item.kind === 'EQUIP' ? '' : 'btn-ghost'}" data-act="MOVE">${icon.pin} ย้ายที่</button>`);
+      main.push(`<button class="btn ${equip ? '' : 'btn-ghost'}" data-act="MOVE">${icon.pin} ย้ายที่</button>`);
     }
-    if (unit) b.push(`<button class="btn btn-ghost" data-act="edit">${icon.edit} แก้ไขข้อมูล</button>`);
-    else b.push(`<button class="btn btn-ghost" data-act="edit">${icon.edit} แก้ไขข้อมูล</button>`);
-    if (item.status === 'ACTIVE') b.push(`<button class="btn btn-ghost" data-act="lot">${icon.plus} รับเข้าเพิ่ม (ล็อต/ชิ้นใหม่)</button>`);
-    if (live) b.push(`<button class="btn btn-ghost" data-act="DISPOSE">จำหน่ายออก</button>`);
-    if (unit) b.push(`<button class="btn btn-ghost btn-danger-text" data-act="delete">${icon.trash} ลบรายการที่ลงผิด</button>`);
+    // แถวรอง: แก้ไข / รับเข้าเพิ่ม
+    const sub = [`<button class="btn btn-ghost" data-act="edit">${icon.edit} แก้ไขข้อมูล</button>`];
+    if (item.status === 'ACTIVE') sub.push(`<button class="btn btn-ghost" data-act="lot">${icon.plus} รับเข้าเพิ่ม (ล็อต/ชิ้นใหม่)</button>`);
+    // เมนู "อื่นๆ": งานที่ไม่ค่อยทำ/กดผิดแล้วเสียหาย แยกไว้ไม่ให้ปนกับปุ่มปกติ
+    const more = [];
+    if (live) more.push(`<button class="btn btn-ghost" data-act="DISPOSE">จำหน่ายออก <small>(หมดอายุ / ทิ้ง / บริจาค)</small></button>`);
     if (!unit || unit.status !== 'ACTIVE') {
-      b.push(item.status === 'ARCHIVED'
+      more.push(item.status === 'ARCHIVED'
         ? `<button class="btn btn-ghost" data-act="unarchive">นำกลับมาใช้งาน</button>`
-        : `<button class="btn btn-ghost" data-act="archive">เก็บเข้าคลังเก่า</button>`);
+        : `<button class="btn btn-ghost" data-act="archive">เก็บเข้าคลังเก่า <small>(ซ่อนทั้งชนิด)</small></button>`);
     }
-    return b.join('');
+    if (unit) more.push(`<button class="btn btn-ghost btn-danger-text" data-act="delete">${icon.trash} ลบรายการที่ลงผิด <small>(ลงข้อมูลผิดเท่านั้น)</small></button>`);
+    return `${main.length ? `<div class="act-main">${main.join('')}</div>` : ''}
+      <div class="act-sub">${sub.join('')}</div>
+      ${more.length ? `<details class="act-more"${moreOpen ? ' open' : ''}><summary>อื่นๆ — จำหน่ายออก · เก็บเข้าคลังเก่า · ลบ</summary><div class="act-more-body">${more.join('')}</div></details>` : ''}`;
   }
 
   function othersHtml(others, item) {

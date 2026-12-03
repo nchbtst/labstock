@@ -61,6 +61,7 @@ export function openItemForm(o) {
   const m = openModal({ title: titles[st.mode], wide: true, body: '<form id="f" autocomplete="off"></form>',
     foot: `<span class="err" id="fe-err" role="alert"></span><span class="spacer"></span>
            <button class="btn btn-ghost" data-close>ยกเลิก</button>
+           ${st.mode === 'edit' ? '' : '<button class="btn btn-ghost" id="f-more" title="บันทึกแล้วเปิดฟอร์มเปล่าให้ลงต่อ (จำที่เก็บ/ผู้จำหน่าย/วันที่รับไว้ให้)">บันทึกและเพิ่มอีก</button>'}
            <button class="btn" id="f-ok">${st.mode === 'edit' ? 'บันทึกการแก้ไข' : 'บันทึก'}</button>`
   });
 
@@ -203,25 +204,38 @@ export function openItemForm(o) {
   render();
 
   /* ── ตอบสนองการกรอก ─────────────────────────────────────────────────── */
+  const normCas = v => String(v || '').replace(/\s+/g, '');
   const sugg = debounce(() => {
     const box = $('#sugg', m.el);
     if (!box || st.mode !== 'new') return;
-    const q = ($('[name=name]', m.el).value || '').toLowerCase().trim();
-    if (q.length < 2) { box.innerHTML = ''; return; }
-    const toks = q.split(/\s+/);
-    const hits = [...M().items.values()].filter(it =>
-      it.kind === st.kind && it.status === 'ACTIVE' &&
-      toks.every(t => (it.name + ' ' + it.nameEn + ' ' + it.brand + ' ' + it.model + ' ' + it.cas).toLowerCase().includes(t))
-    ).slice(0, 5);
-    box.innerHTML = hits.length ? `
-      <div class="sugg-head">มีรายการนี้อยู่แล้วหรือไม่? กดเพื่อเพิ่มเป็นขวด/ล็อตใหม่ของรายการเดิม (ไม่ต้องสร้างซ้ำ)</div>
-      ${hits.map(it => `<button type="button" class="sugg-item" data-use="${esc(it.id)}">
+    const val = n => (($('[name=' + n + ']', m.el) || {}).value || '').trim();
+    const q = val('name').toLowerCase();
+    const cas = normCas(val('casNo'));
+    if (q.length < 2 && !cas) { box.innerHTML = ''; return; }
+    const toks = q.split(/\s+/).filter(Boolean);
+    const units = [...M().units.values()];
+    const matches = it => it.kind === st.kind && (
+      (cas && normCas(it.cas) === cas) ||                                   // CAS เดียวกัน = ของเดียวกันแน่นอน
+      (toks.length && q.length >= 2 && toks.every(t => (it.name + ' ' + it.nameEn + ' ' + it.brand + ' ' + it.model + ' ' + it.cas).toLowerCase().includes(t))));
+    const all = [...M().items.values()].filter(matches);
+    const live = all.filter(it => it.status === 'ACTIVE').slice(0, 5);
+    const old = all.filter(it => it.status !== 'ACTIVE').slice(0, 3);
+    const stock = it => {
+      const us = units.filter(u => u.itemId === it.id && u.status === 'ACTIVE');
+      if (!us.length) return 'ตอนนี้ไม่มีขวด/ชิ้นเหลือ';
+      return us.length + ' ' + (it.kind === 'EQUIP' ? 'ชิ้น' : 'ขวด/ล็อต') + (it.kind === 'EQUIP' ? '' : ' · รวม ' + fmtNum(M().itemTotals.get(it.id) || 0) + ' ' + it.unit);
+    };
+    box.innerHTML = (live.length ? `
+      <div class="sugg-head">⚠ มีรายการนี้อยู่แล้ว — กดเพื่อเพิ่มเป็นขวด/ล็อตใหม่ของรายการเดิม (ไม่ต้องสร้างซ้ำ)</div>
+      ${live.map(it => `<button type="button" class="sugg-item" data-use="${esc(it.id)}">
         <b>${esc(it.name)}</b> <span class="muted">${esc([it.brand, it.model, it.cas].filter(Boolean).join(' · '))}</span>
-        <span class="sugg-go">เพิ่มเป็นล็อตใหม่ ${icon.chev}</span></button>`).join('')}` : '';
+        <span class="muted">มีอยู่: ${esc(stock(it))}</span>
+        <span class="sugg-go">เพิ่มเป็นล็อตใหม่ ${icon.chev}</span></button>`).join('')}` : '')
+      + (old.length ? `<div class="sugg-head">มีชื่อนี้อยู่ใน "คลังเก่า": ${old.map(it => esc(it.name)).join(', ')} — ไปที่หน้ารายการ เลือกตัวกรอง "เก็บเข้าคลังเก่า" แล้วกด "นำกลับมาใช้งาน" ก่อน จึงจะรับเข้าเพิ่มได้</div>` : '');
   }, 120);
 
   m.el.addEventListener('input', e => {
-    if (e.target.name === 'name') sugg();
+    if (['name', 'casNo'].includes(e.target.name)) sugg();
     if (e.target.name === 'unit') $$('.u-lab', m.el).forEach(el => { el.textContent = e.target.value; });
   });
 
@@ -264,7 +278,7 @@ export function openItemForm(o) {
   });
   const strip = obj => { Object.keys(obj).forEach(k => { if (obj[k] === undefined) delete obj[k]; }); return obj; };
 
-  async function save() {
+  async function save(addMore) {
     const form = $('#f', m.el);
     const err = $('#fe-err', m.el);
     err.textContent = '';
@@ -272,7 +286,7 @@ export function openItemForm(o) {
     keep();
     const f = st.v;
 
-    const btn = $('#f-ok', m.el);
+    const btn = addMore ? $('#f-more', m.el) : $('#f-ok', m.el);
     const r = await run(btn, async () => {
       let result;
       if (st.mode === 'edit') {
@@ -308,12 +322,30 @@ export function openItemForm(o) {
       } else err.textContent = e ? e.message : 'บันทึกไม่สำเร็จ';
       return;
     }
+    if (addMore) {
+      // ไม่ปิดฟอร์ม: เก็บค่าที่มักซ้ำกัน (ที่เก็บ/ผู้จำหน่าย/วันที่รับ/ปีงบ) ล้างที่เหลือ แล้วให้พิมพ์รายการถัดไปได้เลย
+      const k = { placeId: f.placeId, supplier: f.supplier, receiveDate: f.receiveDate, fiscalYear: f.fiscalYear, category: f.category };
+      if (st.mode === 'lot') Object.assign(k, { price: f.price, expireDate: f.expireDate });
+      st.photos = [];
+      st.v = st.mode === 'new'
+        ? { ...k, unit: st.kind === 'CHEM' ? 'mL' : 'pcs' }
+        : k;
+      try { await sync(true); } catch (e2) { toast(e2.message, 'risk'); }
+      if (o.onSaved) o.onSaved(r.value);
+      render();
+      toast('บันทึกแล้ว — ลงรายการถัดไปได้เลย', 'ok');
+      const nf = $('[name=name]', m.el) || $('[name=qty]', m.el);
+      if (nf) nf.focus();
+      return;
+    }
     m.close(r.value);
     try { await sync(true); } catch (e2) { toast(e2.message, 'risk'); }
     if (o.onSaved) o.onSaved(r.value);
   }
 
-  $('#f-ok', m.el).addEventListener('click', save);
-  $('#f', m.el).addEventListener('submit', e => { e.preventDefault(); save(); });
+  $('#f-ok', m.el).addEventListener('click', () => save(false));
+  const moreBtn = $('#f-more', m.el);
+  if (moreBtn) moreBtn.addEventListener('click', () => save(true));
+  $('#f', m.el).addEventListener('submit', e => { e.preventDefault(); save(false); });
   return m;
 }

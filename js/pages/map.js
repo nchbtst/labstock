@@ -6,11 +6,11 @@
    • โหมดจัดวางปุ่ม: ลากบนรูปเพื่อสร้างปุ่มใหม่ · ลากปุ่มเพื่อย้าย · ลากมุมเพื่อปรับขนาด
    ตำแหน่งปุ่มเก็บเป็นสัดส่วน (0–1) ของรูป จึงตรงเสมอไม่ว่าจอจะกว้างเท่าไร
    ══════════════════════════════════════════════════════════════════════════ */
-import { api, can } from '../api.js';
+import { api, can, getUser } from '../api.js';
 import { M, sync, onChange, placeOf, pathOf, unitsIn, itemOf, coverOf, unitCover } from '../data.js';
 import { $, $$, esc, icon, kindTag, toast, run, fmtNum, fmtDays, PLACE_KIND_TH } from '../ui.js';
 import { photoImg } from '../photo.js';
-import { placeDialog, photosDialog, ZONE_COLORS } from '../dialogs.js';
+import { placeDialog, photosDialog, moveDialog, ZONE_COLORS } from '../dialogs.js';
 import { openDetail } from '../detail.js';
 import { openItemForm } from '../form.js';
 
@@ -63,12 +63,24 @@ export function mount(root, params) {
       : `${esc(fmtNum(u.balance))} ${esc(item.unit)}`;
     const exp = u.expiry === 'expired' ? `<span class="tag tag-risk">หมดอายุ</span>`
       : u.expiry === 'soon' ? `<span class="tag tag-warn" title="${esc(fmtDays(u.daysLeft))}">ใกล้หมดอายุ</span>` : '';
-    return `<button class="u-row" data-unit="${esc(u.id)}">
-      <span class="u-thumb">${cov ? photoImg(cov, 120, { noRatio: true }) : icon.image}</span>
-      <span class="u-main"><b>${esc(item.name)}</b>
-        <small>${kindTag(item.kind)}${u.label ? ' ' + esc(u.label) : ''}</small></span>
-      <span class="u-qty${item.kind !== 'EQUIP' && u.balance <= 0 ? ' neg' : ''}">${qty}${exp}</span>
-    </button>`;
+    const id = esc(u.id);
+    // ปุ่มลัด: ทำงานที่ใช้บ่อยให้จบได้จากหน้านี้ ไม่ต้องเปิดหน้ารายละเอียดก่อน
+    const acts = !staff() ? '' : (item.kind === 'EQUIP'
+      ? `<button class="qa" data-qa="MOVE" data-unit="${id}">${icon.pin} ย้ายที่</button>`
+      : `<button class="qa qa-minus" data-qa="USE"    data-unit="${id}">− เบิก</button>
+         <button class="qa qa-plus"  data-qa="LOT"    data-unit="${id}">+ รับเข้า</button>
+         <button class="qa"          data-qa="ADJUST" data-unit="${id}">ปรับยอด</button>
+         <button class="qa"          data-qa="MOVE"   data-unit="${id}">${icon.pin} ย้ายที่</button>`);
+
+    return `<div class="u-item">
+      <button class="u-row" data-unit="${id}">
+        <span class="u-thumb">${cov ? photoImg(cov, 120, { noRatio: true }) : icon.image}</span>
+        <span class="u-main"><b>${esc(item.name)}</b>
+          <small>${kindTag(item.kind)}${u.label ? ' ' + esc(u.label) : ''}</small></span>
+        <span class="u-qty${item.kind !== 'EQUIP' && u.balance <= 0 ? ' neg' : ''}">${qty}${exp}</span>
+      </button>
+      ${acts ? `<div class="u-acts">${acts}</div>` : ''}
+    </div>`;
   };
 
   const unitList = (units, basePath) => {
@@ -295,6 +307,16 @@ export function mount(root, params) {
         return placeDialog({ parentId: p.id, kind: c.kind, color: c.color, name: nextName(c.name), geom: ng, onDone: r => { if (r && r.placeId) sel = r.placeId; } });
       }
       return;
+    }
+
+    const qa = e.target.closest('[data-qa]');
+    if (qa) {
+      const unitId = qa.dataset.unit;
+      if (qa.dataset.qa === 'LOT') {
+        const unit = M().units.get(unitId);
+        return unit ? openItemForm({ mode: 'lot', itemId: unit.itemId, placeId: unit.placeId }) : null;
+      }
+      return moveDialog(unitId, qa.dataset.qa, getUser());
     }
 
     const u = e.target.closest('[data-unit]');

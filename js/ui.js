@@ -233,7 +233,11 @@ export const icon = {
   download: svg('<path d="M12 4v12m0 0 5-5m-5 5-5-5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/>'),
   out:     svg('<path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5"/><path d="M15 8l4 4-4 4M19 12H9"/>'),
   image:   svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/>'),
-  sync:    svg('<path d="M20 11a8 8 0 0 0-14.5-3.5L4 9M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14.5 3.5L20 15M20 19v-4h-4"/>')
+  sync:    svg('<path d="M20 11a8 8 0 0 0-14.5-3.5L4 9M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14.5 3.5L20 15M20 19v-4h-4"/>'),
+  home:    svg('<path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>'),
+  print:   svg('<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="1.5"/><path d="M7 14h10v6H7z"/>'),
+  check:   svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
+  checks:  svg('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>')
 };
 
 /* ── รูปที่โหลดไม่ได้ → ลองลิงก์สำรอง แล้วค่อยแสดงกรอบว่าง ───────────────── */

@@ -6,6 +6,7 @@ import { sync, loadLocal, onStatus, syncState, resetModel, M } from './data.js';
 import { clearSnapshot } from './store.js';
 import { $, esc, icon, toast, installImgFallback } from './ui.js';
 import { renderLogin } from './auth.js';
+import * as homePage from './pages/home.js';
 import * as mapPage from './pages/map.js';
 import * as itemsPage from './pages/items.js';
 import * as importPage from './pages/import.js';
@@ -14,6 +15,7 @@ import * as accountPage from './pages/account.js';
 
 const CFG = window.APP_CONFIG;
 const PAGES = {
+  home:    { mod: homePage,    label: 'หน้าแรก', icon: icon.home },
   map:     { mod: mapPage,     label: 'แผนผัง',  icon: icon.map },
   items:   { mod: itemsPage,   label: 'รายการ',  icon: icon.list },
   import:  { mod: importPage,  label: 'นำเข้า',  icon: icon.upload, admin: true },
@@ -72,13 +74,13 @@ function parseHash() {
   const params = {};
   new URLSearchParams(qs || '').forEach((v, k) => { params[k] = v; });
   if (id) params.id = decodeURIComponent(id);
-  return { page: page || 'map', params };
+  return { page: page || 'home', params };
 }
 
 function route() {
   if (!hasSession()) return;
   let { page, params } = parseHash();
-  if (!PAGES[page] || (PAGES[page].admin && !isAdmin())) { page = 'map'; params = {}; }
+  if (!PAGES[page] || (PAGES[page].admin && !isAdmin())) { page = 'home'; params = {}; }
 
   if (destroy) { try { destroy(); } catch (e) { console.error(e); } destroy = null; }
   // กรอบใหม่ทุกครั้ง เพื่อให้ตัวรับเหตุการณ์ของหน้าเดิมหายไปพร้อมกรอบ
@@ -135,6 +137,25 @@ function boot() {
   });
   $('#signout').addEventListener('click', signOut);
   $('#icon-sync').innerHTML = icon.sync;
+  $('#icon-gs').innerHTML = icon.search;
+
+  // ช่องค้นหาด้านบน: พิมพ์แล้ว Enter → ไปหน้า "รายการ" พร้อมคำค้น (ใช้ได้จากทุกหน้า)
+  $('#gsearch').addEventListener('submit', e => {
+    e.preventDefault();
+    const q = $('#gs-q').value.trim();
+    const h = '#/items' + (q ? '?q=' + encodeURIComponent(q) : '');
+    if (location.hash === h) route(); else location.hash = h;
+    $('#gs-q').blur();
+  });
+  // กด "/" จากที่ไหนก็ได้ (ที่ไม่ได้กำลังพิมพ์อยู่) เพื่อกระโดดไปช่องค้นหา
+  document.addEventListener('keydown', e => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || !hasSession()) return;
+    const a = document.activeElement;
+    if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return;
+    if (document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    const g = $('#gs-q'); if (g) g.focus();
+  });
   $('#icon-out').innerHTML = icon.out;
 
   if (hasSession()) startApp(false); else showLogin();

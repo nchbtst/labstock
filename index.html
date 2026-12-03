@@ -21,11 +21,15 @@
 
   <div id="app" hidden>
     <header class="top">
-      <a class="brand" href="#/map">
+      <a class="brand" href="#/home">
         <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6.2L4.6 18a2 2 0 0 0 1.7 3h11.4a2 2 0 0 0 1.7-3L14 9.2V3"/><path d="M7.5 14h9"/></svg></span>
         <span id="brand-name">Lab Stock</span>
       </a>
       <nav id="nav" class="nav" aria-label="เมนูหลัก"></nav>
+      <form id="gsearch" class="gsearch" role="search">
+        <span class="gs-ic" id="icon-gs" aria-hidden="true"></span>
+        <input id="gs-q" type="search" placeholder="ค้นหาของ (กด / เพื่อพิมพ์)" aria-label="ค้นหาของทั้งหมด" autocomplete="off" enterkeyhint="search">
+      </form>
       <div class="top-r">
         <button id="sync" class="icon-btn" type="button" title="ซิงก์"><span id="icon-sync"></span><span id="sync-txt"></span></button>
         <span id="who" class="who"></span>
