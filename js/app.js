@@ -7,6 +7,8 @@ import { clearSnapshot } from './store.js';
 import { $, esc, icon, toast, installImgFallback } from './ui.js';
 import { renderLogin } from './auth.js';
 import * as homePage from './pages/home.js';
+import * as openPage from './pages/open.js';
+import { openScanner } from './scan.js';
 import * as mapPage from './pages/map.js';
 import * as itemsPage from './pages/items.js';
 import * as importPage from './pages/import.js';
@@ -16,6 +18,7 @@ import * as accountPage from './pages/account.js';
 const CFG = window.APP_CONFIG;
 const PAGES = {
   home:    { mod: homePage,    label: 'หน้าแรก', icon: icon.home },
+  item:    { mod: openPage,    label: 'เปิดรายการ', icon: icon.list, hidden: true },
   map:     { mod: mapPage,     label: 'แผนผัง',  icon: icon.map },
   items:   { mod: itemsPage,   label: 'รายการ',  icon: icon.list },
   import:  { mod: importPage,  label: 'นำเข้า',  icon: icon.upload, admin: true },
@@ -53,7 +56,7 @@ function startApp(fresh) {
   $('#who').title = u.username;
 
   $('#nav').innerHTML = Object.entries(PAGES)
-    .filter(([, p]) => !p.admin || isAdmin())
+    .filter(([, p]) => !p.hidden && (!p.admin || isAdmin()))
     .map(([k, p]) => `<a href="#/${k}" data-nav="${k}">${p.icon}<span>${esc(p.label)}</span></a>`).join('');
 
   route();
@@ -138,6 +141,8 @@ function boot() {
   $('#signout').addEventListener('click', signOut);
   $('#icon-sync').innerHTML = icon.sync;
   $('#icon-gs').innerHTML = icon.search;
+  $('#icon-scan').innerHTML = icon.qr;
+  $('#scan').addEventListener('click', () => openScanner());
 
   // ช่องค้นหาด้านบน: พิมพ์แล้ว Enter → ไปหน้า "รายการ" พร้อมคำค้น (ใช้ได้จากทุกหน้า)
   $('#gsearch').addEventListener('submit', e => {
@@ -157,6 +162,9 @@ function boot() {
     const g = $('#gs-q'); if (g) g.focus();
   });
   $('#icon-out').innerHTML = icon.out;
+
+  // ติดตั้งเป็นแอป + เปิดได้แม้เน็ตหลุด (ต้องเป็น https; ไม่สำเร็จก็ไม่เป็นไร ใช้เว็บปกติได้)
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
   if (hasSession()) startApp(false); else showLogin();
 }

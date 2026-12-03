@@ -1,0 +1,5 @@
+qrcode.js  — qrcode-generator 2.0.4, Copyright (c) 2009 Kazuhiko Arase, MIT License
+             https://github.com/kazuhikoarase/qrcode-generator
+jsQR.js    — jsQR 1.4.0, Copyright (c) Cosmo Wolfe, Apache License 2.0
+             https://github.com/cozmo/jsQR
+("QR Code" is a registered trademark of DENSO WAVE INCORPORATED)

@@ -13,6 +13,7 @@ import { photoImg } from '../photo.js';
 import { placeDialog, photosDialog, moveDialog, ZONE_COLORS } from '../dialogs.js';
 import { openDetail } from '../detail.js';
 import { openItemForm } from '../form.js';
+import { showLabels, placeEntry } from '../labels.js';
 
 const MIN_DRAW = 0.025;      // ปุ่มที่ลากเล็กกว่านี้ถือว่าเป็นแค่การแตะ
 const MIN_SIZE = 0.02;
@@ -191,6 +192,7 @@ export function mount(root, params) {
           ${staff() ? `
             <button class="btn btn-ghost" data-act="photos">${icon.camera} รูป</button>
             <button class="btn btn-ghost" data-act="edit-place">${icon.edit} แก้ไข</button>
+            <button class="btn btn-ghost" data-act="qr-place" title="พิมพ์ป้าย QR ของที่เก็บนี้และที่เก็บข้างใน">${icon.qr} ป้าย QR</button>
             ${p.kind !== 'BOX' ? `<button class="btn btn-ghost" data-act="add-child">${icon.plus} เพิ่มที่เก็บข้างใน</button>` : ''}
             ${canZone ? `<button class="btn ${edit ? '' : 'btn-ghost'}" data-act="toggle-edit">${edit ? '✓ เสร็จสิ้น' : 'จัดวางปุ่ม'}</button>` : ''}
             <button class="btn" data-act="add-item">${icon.plus} เพิ่มของที่นี่</button>` : ''}
@@ -288,6 +290,7 @@ export function mount(root, params) {
       if (act === 'add-root') return placeDialog({ parentId: '', onDone: r => { if (r && r.placeId) location.hash = '#/map/' + r.placeId; } });
       if (!p) return;
       if (act === 'photos') return photosDialog({ ownerType: 'PLACE', ownerId: p.id, title: 'รูปของ ' + p.name });
+      if (act === 'qr-place') return showLabels([p, ...p.children.map(placeOf)].map(placeEntry), 'ป้าย QR · ' + p.name + (p.children.length ? ' และที่เก็บข้างใน' : ''));
       if (act === 'edit-place') return placeDialog({ placeId: p.id, onDeleted: goUp });
       if (act === 'add-child') return placeDialog({ parentId: p.id, onDone: r => { if (r && r.placeId && !edit) sel = r.placeId; } });
       if (act === 'toggle-edit') { edit = !edit; assign = ''; return draw(); }

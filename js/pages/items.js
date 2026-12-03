@@ -14,6 +14,7 @@ import { openDetail } from '../detail.js';
 import { openItemForm } from '../form.js';
 import { moveDialog } from '../dialogs.js';
 import { bulkAction } from '../bulk.js';
+import { showLabels, unitEntry } from '../labels.js';
 
 const CFG = window.APP_CONFIG;
 
@@ -143,6 +144,7 @@ export function mount(root, params) {
       <button class="btn btn-ghost btn-sm" data-bk="all">เลือกทั้งหมดที่ตรงกับตัวกรอง (${fmtNum(total)})</button>
       <button class="btn btn-ghost btn-sm" data-bk="none" ${n ? '' : 'disabled'}>ล้างที่เลือก</button>
       <span class="spacer"></span>
+      <button class="btn btn-ghost btn-sm" data-bk="LABELS" ${n ? '' : 'disabled'}>${icon.qr} ป้าย QR</button>
       ${arch ? `<button class="btn btn-sm" data-bk="UNARCHIVE" ${n ? '' : 'disabled'}>นำกลับมาใช้งาน</button>`
         : `<button class="btn btn-ghost btn-sm" data-bk="MOVE" ${n ? '' : 'disabled'}>${icon.pin} ย้ายที่</button>
            <button class="btn btn-ghost btn-sm" data-bk="ARCHIVE" ${n ? '' : 'disabled'}>เก็บเข้าคลังเก่า</button>
@@ -254,6 +256,12 @@ export function mount(root, params) {
       if (act === 'none') { st.sel.clear(); results(); return; }
       const rows = selectedRows();
       if (!rows.length) return;
+      if (act === 'LABELS') {
+        const es = [...new Map(rows.filter(r => r.unit).map(r => [r.unit.id, unitEntry(r.unit)])).values()];
+        if (!es.length) { toast('ที่เลือกไม่มีขวด/ชิ้น (มีแต่ชื่อรายการ) — ป้าย QR พิมพ์ได้เฉพาะขวด/ชิ้น', 'risk'); return; }
+        showLabels(es, 'พิมพ์ป้าย QR · ' + es.length + ' ขวด/ชิ้น');
+        return;
+      }
       bulkAction(act, rows, getUser()).then(res => { if (res && res.done) st.sel.clear(); });
       return;
     }

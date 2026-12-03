@@ -10,6 +10,7 @@ import {
 import { photoImg } from './photo.js';
 import { moveDialog, photosDialog, lightbox } from './dialogs.js';
 import { openItemForm } from './form.js';
+import { showLabels, unitEntry } from './labels.js';
 
 function reasonBox(title, label) {
   return new Promise(resolve => {
@@ -145,6 +146,7 @@ export function openDetail(key) {
     }
     // แถวรอง: แก้ไข / รับเข้าเพิ่ม
     const sub = [`<button class="btn btn-ghost" data-act="edit">${icon.edit} แก้ไขข้อมูล</button>`];
+    if (unit) sub.push(`<button class="btn btn-ghost" data-act="qr">${icon.qr} ป้าย QR</button>`);
     if (item.status === 'ACTIVE') sub.push(`<button class="btn btn-ghost" data-act="lot">${icon.plus} รับเข้าเพิ่ม (ล็อต/ชิ้นใหม่)</button>`);
     // เมนู "อื่นๆ": งานที่ไม่ค่อยทำ/กดผิดแล้วเสียหาย แยกไว้ไม่ให้ปนกับปุ่มปกติ
     const more = [];
@@ -226,6 +228,7 @@ export function openDetail(key) {
       if (mm) mm.closed.then(r => { if (r && tab === 'hist') loadHistory(); else if (r) hist = null; });
     }
     else if (act === 'edit') openItemForm({ mode: 'edit', itemId, unitId });
+    else if (act === 'qr' && unit) showLabels([unitEntry(unit)], 'ป้าย QR · ' + item.name);
     else if (act === 'lot') openItemForm({ mode: 'lot', itemId, placeId: unit ? unit.placeId : '' });
     else if (act === 'photos-item') photosDialog({ ownerType: 'ITEM', ownerId: itemId, title: 'รูปของ ' + item.name });
     else if (act === 'photos-unit') photosDialog({ ownerType: 'UNIT', ownerId: unitId, title: 'รูปเฉพาะขวด/ชิ้นนี้' });
