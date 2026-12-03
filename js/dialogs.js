@@ -7,7 +7,7 @@ import {
   $, $$, esc, toast, run, openModal, confirmBox, readForm, optionsHtml, icon, fmtNum, todayYmd,
   PLACE_KIND_TH, MOVE_TH
 } from './ui.js';
-import { photoImg, photoSrc, resizeImage, pickImages } from './photo.js';
+import { photoImg, photoSrc, resizeImage, pickImages, takePhoto, MAX_PHOTOS } from './photo.js';
 
 const CFG = window.APP_CONFIG;
 
@@ -41,7 +41,7 @@ export function photosDialog({ ownerType, ownerId, title }) {
       <div class="pd-bar">
         <button class="btn" id="pd-cam">${icon.camera} ถ่ายรูป</button>
         <button class="btn btn-ghost" id="pd-file">${icon.image} เลือกรูปจากเครื่อง</button>
-        <span class="muted" id="pd-note">รูปจะถูกย่อในเครื่องก่อนอัปโหลด · สูงสุด 8 รูป</span>
+        <span class="muted" id="pd-note">รูปจะถูกย่อในเครื่องก่อนอัปโหลด · สูงสุด ${MAX_PHOTOS} รูป</span>
       </div>` : ''}
       ${ownerType === 'PLACE' ? `<div class="note note-info">รูปแรก (รูปหลัก) คือรูปที่ใช้วางปุ่มของที่เก็บข้างใน
         ถ้าเปลี่ยนรูปหลัก ตำแหน่งปุ่มที่วางไว้บนรูปเดิมอาจไม่ตรงกับรูปใหม่</div>` : ''}
@@ -61,7 +61,11 @@ export function photosDialog({ ownerType, ownerId, title }) {
   render();
 
   async function upload(files) {
+    files = (files || []).filter(Boolean);
     if (!files.length || busy) return;
+    const room = MAX_PHOTOS - photosOf(ownerType, ownerId).length;
+    if (room <= 0) { toast('มีรูปครบ ' + MAX_PHOTOS + ' รูปแล้ว — ลบรูปเก่าก่อนจึงเพิ่มได้', 'risk'); return; }
+    if (files.length > room) { toast('เพิ่มได้อีก ' + room + ' รูป จะอัปโหลดเฉพาะ ' + room + ' รูปแรก', 'risk'); files = files.slice(0, room); }
     busy = true;
     const note = $('#pd-note', m.el);
     const maxSide = ownerType === 'PLACE' ? CFG.PHOTO_MAX_SIDE_PLACE : CFG.PHOTO_MAX_SIDE_ITEM;
@@ -85,7 +89,7 @@ export function photosDialog({ ownerType, ownerId, title }) {
   m.el.addEventListener('click', async e => {
     const t = e.target.closest('button');
     if (!t) return;
-    if (t.id === 'pd-cam')  return upload(await pickImages({ capture: true }));
+    if (t.id === 'pd-cam')  return upload([await takePhoto()]);
     if (t.id === 'pd-file') return upload(await pickImages({ multiple: true }));
     if (t.dataset.open) return lightbox(photosOf(ownerType, ownerId).find(p => p.id === t.dataset.open));
     if (t.dataset.del) {

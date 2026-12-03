@@ -7,7 +7,7 @@ import {
   $, $$, esc, toast, run, openModal, readForm, optionsHtml, datalistHtml, debounce,
   KIND_TH, kindTag, todayYmd, fmtNum, icon
 } from './ui.js';
-import { photoImg, resizeImage, pickImages } from './photo.js';
+import { resizeImage, pickImages, takePhoto, MAX_PHOTOS } from './photo.js';
 
 const CFG = window.APP_CONFIG;
 
@@ -29,9 +29,10 @@ export function openItemForm(o) {
     kind: o.kind || 'CHEM',
     itemId: o.itemId || '',
     unitId: o.unitId || '',
-    photo: null,
+    photos: [],                                  // รูปที่แนบ (ย่อแล้ว) อัปโหลดหลังบันทึกสำเร็จ
     v: { receiveDate: todayYmd(), placeId: o.placeId || '' }
   };
+  if (st.mode === 'new') st.v.unit = st.kind === 'CHEM' ? 'mL' : 'pcs';   // ให้ป้าย "จำนวน (…)" มีหน่วยตั้งแต่เปิดฟอร์ม
 
   if (st.mode === 'edit') {
     const u = st.unitId ? unitOf(st.unitId) : null;
@@ -62,6 +63,33 @@ export function openItemForm(o) {
            <button class="btn btn-ghost" data-close>ยกเลิก</button>
            <button class="btn" id="f-ok">${st.mode === 'edit' ? 'บันทึกการแก้ไข' : 'บันทึก'}</button>`
   });
+
+  /* ── ส่วนแนบรูป (วาดแยก เพื่อไม่ให้ฟอร์มที่กรอกอยู่กระตุก/เลื่อน) ────────── */
+  function photoBoxHtml() {
+    const n = st.photos.length;
+    return `
+      <div class="photo-row">
+        <button type="button" class="btn" id="f-cam" ${n >= MAX_PHOTOS ? 'disabled' : ''}>${icon.camera} ถ่ายรูป</button>
+        <button type="button" class="btn btn-ghost" id="f-file" ${n >= MAX_PHOTOS ? 'disabled' : ''}>${icon.image} เลือกรูปจากเครื่อง</button>
+        <span class="muted">${st.mode === 'new' ? 'รูปจะผูกกับรายการนี้' : 'รูปจะผูกกับขวด/ล็อตนี้'} · ไม่บังคับ · ${n}/${MAX_PHOTOS} รูป${n > 1 ? ' · รูปแรกเป็นรูปหลัก' : ''}</span>
+      </div>
+      ${n ? `<div class="photo-prevs">${st.photos.map((p, i) => `
+        <span class="pp"><img class="photo-prev" src="${p.dataUrl}" alt="รูปที่ ${i + 1}">
+          <button type="button" class="pp-x" data-px="${i}" aria-label="เอารูปที่ ${i + 1} ออก">×</button></span>`).join('')}</div>` : ''}`;
+  }
+  function paintPhotos() { const b = $('#photo-box', m.el); if (b) b.innerHTML = photoBoxHtml(); }
+
+  async function addPhotos(files) {
+    const list = (files || []).filter(Boolean);
+    if (!list.length) return;
+    let added = 0;
+    for (const f of list) {
+      if (st.photos.length >= MAX_PHOTOS) { toast('แนบรูปได้สูงสุด ' + MAX_PHOTOS + ' รูป', 'risk'); break; }
+      try { st.photos.push(await resizeImage(f, CFG.PHOTO_MAX_SIDE_ITEM, 0.82)); added++; }
+      catch (err) { toast(err.message, 'risk'); }
+    }
+    if (added) paintPhotos();
+  }
 
   /* ── วาดฟอร์ม ───────────────────────────────────────────────────────── */
   function render() {
@@ -118,7 +146,7 @@ export function openItemForm(o) {
         </div>` : ''}
         ${!isEquip ? `
         <div class="row-2">
-          <div class="field"><label>แจ้งเมื่อคงเหลือรวมต่ำกว่า (${esc(v.unit || '')})</label>
+          <div class="field"><label>แจ้งเมื่อคงเหลือรวมต่ำกว่า (<span class="u-lab">${esc(v.unit || '')}</span>)</label>
             <input name="reorderPoint" type="number" inputmode="decimal" step="any" min="0" value="${val('reorderPoint')}" placeholder="ไม่ใส่ = ไม่แจ้ง">
             <div class="hint">รวมทุกขวดของรายการนี้</div></div>
           <div class="field"><label>ผู้จำหน่ายประจำ</label><input name="defaultSupplier" value="${val('defaultSupplier')}" maxlength="80" list="dl-sup"></div>
@@ -131,7 +159,7 @@ export function openItemForm(o) {
         <legend>${st.mode === 'edit' ? 'ข้อมูลขวด/ชิ้นนี้' : isEquip ? 'เครื่องที่รับเข้า' : 'ขวด / ล็อตที่รับเข้า'}</legend>
         <div class="row-3">
           ${st.mode === 'edit' || isEquip ? '' : `
-          <div class="field"><label>จำนวน (${esc((it ? it.unit : v.unit) || '')}) *</label>
+          <div class="field"><label>จำนวน (<span class="u-lab">${esc((it ? it.unit : v.unit) || '')}</span>) *</label>
             <input name="qty" type="number" inputmode="decimal" step="any" min="0" value="${val('qty')}" required></div>`}
           ${st.mode === 'edit' ? '' : `
           <div class="field ${isEquip ? 'span2' : 'span2'}"><label>เก็บที่</label>
@@ -155,12 +183,7 @@ export function openItemForm(o) {
         <div class="field"><label>หมายเหตุ</label><textarea name="notes" rows="2" maxlength="1000">${val('notes')}</textarea></div>
       </fieldset>` : ''}
 
-      ${st.mode !== 'edit' ? `
-      <div class="photo-row">
-        <button type="button" class="btn btn-ghost" id="f-photo">${icon.camera} ${st.photo ? 'เปลี่ยนรูป' : 'แนบรูป (ไม่บังคับ)'}</button>
-        ${st.photo ? `<img class="photo-prev" src="${st.photo.dataUrl}" alt="รูปที่เลือก"><button type="button" class="link-btn" id="f-photo-x">เอาออก</button>` : ''}
-        <span class="muted">${st.mode === 'new' ? 'รูปจะผูกกับรายการนี้' : 'รูปจะผูกกับขวด/ล็อตนี้'}</span>
-      </div>` : ''}
+      ${st.mode !== 'edit' ? `<div class="photo-box" id="photo-box">${photoBoxHtml()}</div>` : ''}
 
       ${datalistHtml('dl-cat', opts(categoryType(k)))}
       ${datalistHtml('dl-unit', opts('Unit'))}
@@ -197,7 +220,10 @@ export function openItemForm(o) {
         <span class="sugg-go">เพิ่มเป็นล็อตใหม่ ${icon.chev}</span></button>`).join('')}` : '';
   }, 120);
 
-  m.el.addEventListener('input', e => { if (e.target.name === 'name') sugg(); });
+  m.el.addEventListener('input', e => {
+    if (e.target.name === 'name') sugg();
+    if (e.target.name === 'unit') $$('.u-lab', m.el).forEach(el => { el.textContent = e.target.value; });
+  });
 
   m.el.addEventListener('change', e => {
     if (e.target.name === 'kind') {
@@ -210,13 +236,10 @@ export function openItemForm(o) {
   m.el.addEventListener('click', async e => {
     const use = e.target.closest('[data-use]');
     if (use) { switchToLot(use.dataset.use); return; }
-    if (e.target.closest('#f-photo')) {
-      const [file] = await pickImages({});
-      if (!file) return;
-      try { keep(); st.photo = await resizeImage(file, CFG.PHOTO_MAX_SIDE_ITEM, 0.82); render(); }
-      catch (err) { toast(err.message, 'risk'); }
-    }
-    if (e.target.closest('#f-photo-x')) { keep(); st.photo = null; render(); }
+    if (e.target.closest('#f-cam'))  { await addPhotos([await takePhoto()]); return; }
+    if (e.target.closest('#f-file')) { await addPhotos(await pickImages({ multiple: true })); return; }
+    const px = e.target.closest('[data-px]');
+    if (px) { st.photos.splice(Number(px.dataset.px), 1); paintPhotos(); }
   });
 
   function switchToLot(itemId) {
@@ -264,13 +287,15 @@ export function openItemForm(o) {
           qty: f.qty, placeId: f.placeId, ...unitFields(f)
         }));
       }
-      if (st.photo && st.mode !== 'edit') {
-        try {
-          await api.photoUpload({
-            ownerType: st.mode === 'new' ? 'ITEM' : 'UNIT', ownerId: st.mode === 'new' ? result.itemId : result.unitId,
-            data: st.photo.data, width: st.photo.width, height: st.photo.height
-          });
-        } catch (pe) { toast('บันทึกแล้ว แต่แนบรูปไม่สำเร็จ: ' + pe.message, 'risk'); }
+      if (st.photos.length && st.mode !== 'edit') {
+        const ownerType = st.mode === 'new' ? 'ITEM' : 'UNIT';
+        const ownerId = st.mode === 'new' ? result.itemId : result.unitId;
+        let fail = 0, lastErr = '';
+        for (const ph of st.photos) {                       // ทีละรูปตามลำดับ (รูปแรก = รูปหลัก)
+          try { await api.photoUpload({ ownerType, ownerId, data: ph.data, width: ph.width, height: ph.height }); }
+          catch (pe) { fail++; lastErr = pe.message; }
+        }
+        if (fail) toast(`บันทึกแล้ว แต่แนบรูปไม่สำเร็จ ${fail} จาก ${st.photos.length} รูป: ${lastErr} — เปิดรายการแล้วกด "รูปของรายการ" เพื่อเพิ่มใหม่`, 'risk');
       }
       return result;
     }, 'บันทึกแล้ว');

@@ -2,7 +2,7 @@
    app.js — จุดเริ่มต้น: ล็อกอิน · เมนู · เปลี่ยนหน้า · ซิงก์ข้อมูล
    ══════════════════════════════════════════════════════════════════════════ */
 import { api, hasSession, getUser, clearSession, setReauthHandler, isAdmin } from './api.js';
-import { sync, loadLocal, onChange, syncState, resetModel, M } from './data.js';
+import { sync, loadLocal, onStatus, syncState, resetModel, M } from './data.js';
 import { clearSnapshot } from './store.js';
 import { $, esc, icon, toast, installImgFallback } from './ui.js';
 import { renderLogin } from './auth.js';
@@ -113,7 +113,7 @@ function paintSync() {
     : syncState.at ? 'ซิงก์ล่าสุด ' + syncState.at.toLocaleTimeString('th-TH') + ' (กดเพื่อซิงก์ตอนนี้)' : 'ซิงก์';
   $('#sync-txt').textContent = syncState.offline ? 'ออฟไลน์' : '';
 }
-onChange(paintSync);
+onStatus(paintSync);
 
 function startSync() {
   stopSync();

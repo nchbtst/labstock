@@ -1,9 +1,12 @@
 /* ══════════════════════════════════════════════════════════════════════════
    photo.js — รูปภาพ: สร้างลิงก์, ย่อรูปในเบราว์เซอร์ก่อนอัปโหลด, เลือกไฟล์
    ══════════════════════════════════════════════════════════════════════════ */
-import { esc } from './ui.js';
+import { esc, openModal, toast, icon } from './ui.js';
 
 const CFG = window.APP_CONFIG;
+
+/** จำนวนรูปสูงสุดต่อ 1 เจ้าของ (ที่เก็บ / รายการ / ขวด) */
+export const MAX_PHOTOS = 8;
 
 export function photoSrc(fileId, w) {
   return CFG.PHOTO_URL.replace('{id}', encodeURIComponent(fileId)).replace('{w}', String(w || 400));
@@ -76,4 +79,54 @@ export function pickImages({ multiple, capture } = {}) {
     inp.addEventListener('cancel', () => { inp.remove(); resolve([]); });
     inp.click();
   });
+}
+
+/**
+ * ถ่ายรูปด้วยกล้อง → คืน File (JPEG) หรือ null ถ้ายกเลิก
+ *  • มือถือ/แท็บเล็ต (จอสัมผัส): เปิดแอปกล้องของเครื่องผ่าน <input capture>
+ *  • คอมพิวเตอร์: เปิดกล้องเว็บแคมในหน้าต่างเล็ก (ต้องกด "อนุญาต" ให้เบราว์เซอร์ใช้กล้อง)
+ */
+export async function takePhoto() {
+  const touch = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  const hasCam = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  if (touch || !hasCam) {
+    const [f] = await pickImages({ capture: true });
+    return f || null;
+  }
+
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false
+    });
+  } catch (e) {
+    const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+    toast(denied ? 'เบราว์เซอร์ไม่อนุญาตให้ใช้กล้อง — กดอนุญาตที่ไอคอนกล้องข้างช่องที่อยู่เว็บ หรือใช้ "เลือกรูปจากเครื่อง" แทน'
+                 : 'เปิดกล้องไม่ได้ (ไม่พบกล้อง หรือถูกโปรแกรมอื่นใช้อยู่) — ใช้ "เลือกรูปจากเครื่อง" แทน', 'risk');
+    return null;
+  }
+
+  const m = openModal({
+    title: 'ถ่ายรูป',
+    body: '<video class="cam-video" id="cam-v" playsinline muted autoplay></video><p class="muted cam-hint">จัดของให้อยู่กลางภาพ แล้วกด "ถ่าย"</p>',
+    foot: `<button class="btn btn-ghost" data-close>ยกเลิก</button><button class="btn" id="cam-shot">${icon.camera} ถ่าย</button>`
+  });
+  const video = m.el.querySelector('#cam-v');
+  video.srcObject = stream;
+  video.play().catch(() => { /* เล่นเองอัตโนมัติอยู่แล้ว */ });
+
+  m.el.querySelector('#cam-shot').addEventListener('click', () => {
+    if (!video.videoWidth) { toast('กล้องยังไม่พร้อม รอสักครู่แล้วกดอีกครั้ง', 'risk'); return; }
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    canvas.toBlob(blob => {
+      if (!blob) { toast('ถ่ายรูปไม่สำเร็จ ลองอีกครั้ง', 'risk'); return; }
+      m.close(new File([blob], 'camera-' + Date.now() + '.jpg', { type: 'image/jpeg' }));
+    }, 'image/jpeg', 0.92);
+  });
+
+  const file = await m.closed;                       // ปิดหน้าต่างด้วยปุ่ม/Esc/คลิกพื้นหลัง = ไม่มีไฟล์
+  stream.getTracks().forEach(t => t.stop());        // ปิดไฟกล้องทุกกรณี
+  return file || null;
 }

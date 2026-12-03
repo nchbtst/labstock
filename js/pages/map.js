@@ -72,6 +72,7 @@ export function mount(root, params) {
   };
 
   const unitList = (units, basePath) => {
+    units = units.filter(u => itemOf(u.itemId));      // ขวดที่หาของแม่ไม่เจอ (ข้อมูลเสีย) ข้ามไป ไม่ให้ทั้งหน้าพัง
     if (!units.length) return '<div class="empty small"><b>ยังไม่มีของ</b></div>';
     const groups = new Map();
     for (const u of units) {

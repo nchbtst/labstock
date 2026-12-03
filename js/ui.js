@@ -172,8 +172,13 @@ export function openModal({ title, body, foot, wide, className, onClose }) {
   handle.closed = new Promise(resolve => {
     dlg.addEventListener('close', () => { dlg.remove(); if (onClose) onClose(result); resolve(result); });
   });
+  // คลิกพื้นหลังเพื่อปิด — แต่ต้องกดเมาส์ลงที่พื้นหลังด้วย (ถ้าลากเลือกข้อความในช่องกรอกแล้วปล่อยนอกกรอบ
+  // เบราว์เซอร์จะยิง click ที่พื้นหลัง ทำให้ฟอร์มปิดเองและข้อมูลที่กรอกหายหมด)
+  let pressOnBackdrop = false;
+  dlg.addEventListener('pointerdown', e => { pressOnBackdrop = e.target === dlg; });
   dlg.addEventListener('click', e => {
-    if (e.target === dlg) handle.close();                 // คลิกพื้นหลังเพื่อปิด
+    if (e.target === dlg && pressOnBackdrop) handle.close();
+    pressOnBackdrop = false;
     if (e.target.closest('[data-close]')) handle.close();
   });
   dlg.showModal();

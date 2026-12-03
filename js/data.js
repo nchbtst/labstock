@@ -19,11 +19,18 @@ const empty = () => ({
 });
 
 let model = empty();
-const listeners = new Set();
+const listeners = new Set();           // ข้อมูลเปลี่ยนจริง → หน้า/หน้าต่างที่เปิดอยู่วาดใหม่
+const statusListeners = new Set();     // สถานะซิงก์ (เวลา/ออฟไลน์) → ใช้แค่แถบบนสุด
 
 export function M() { return model; }
 export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
-function notify() { listeners.forEach(fn => { try { fn(model); } catch (e) { console.error(e); } }); }
+export function onStatus(fn) { statusListeners.add(fn); return () => statusListeners.delete(fn); }
+/** changed=false: ซิงก์แล้วข้อมูลเหมือนเดิม — แจ้งแค่สถานะ ไม่ให้หน้าที่เปิดอยู่วาดใหม่
+ *  (เดิมวาดใหม่ทุก 60 วินาที ทำให้ช่องคำบรรยายรูปที่กำลังพิมพ์หาย และแผนผังกะพริบ) */
+function notify(changed = true) {
+  if (changed) listeners.forEach(fn => { try { fn(model); } catch (e) { console.error(e); } });
+  statusListeners.forEach(fn => { try { fn(model); } catch (e) { console.error(e); } });
+}
 
 const collator = new Intl.Collator('th', { numeric: true, sensitivity: 'base' });
 
@@ -257,7 +264,7 @@ export async function sync(force) {
       const { version } = await api.version();
       if (version === model.version) {
         syncState.at = new Date(); syncState.offline = false; syncState.fromLocal = false;
-        notify();
+        notify(false);
         return false;
       }
     }
@@ -268,7 +275,7 @@ export async function sync(force) {
     notify();
     return true;
   } catch (e) {
-    if (e.code === 'NETWORK') { syncState.offline = true; notify(); }
+    if (e.code === 'NETWORK') { syncState.offline = true; notify(false); }
     throw e;
   }
 }

@@ -60,26 +60,40 @@ export function needsReauth(code) { return REAUTH.indexOf(code) !== -1; }
 let onReauth = null;
 export function setReauthHandler(fn) { onReauth = fn; }
 
+const LONG_ACTIONS = new Set(['photo.upload', 'import.commit', 'import.preview']);
+
 export async function call(action, payload) {
   if (!CFG.GAS_URL || CFG.GAS_URL.indexOf('PASTE-YOUR') !== -1) {
     throw new ApiError('ยังไม่ได้ตั้งค่า GAS_URL ในไฟล์ config.js\nดูวิธีตั้งค่าใน SETUP.md ขั้นที่ 6', 'NOT_CONFIGURED');
   }
 
-  let res;
+  // ไม่มีเวลารอสูงสุด = ถ้าเน็ตค้างปุ่ม "บันทึก" จะหมุนค้างตลอดไป จึงตัดที่ 60 วินาที (อัปโหลดรูป/นำเข้า 3 นาที)
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), LONG_ACTIONS.has(action) ? 180000 : 60000);
+
+  let res, text;
   try {
-    res = await fetch(CFG.GAS_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action, payload: payload || {}, session }),
-      redirect: 'follow'
-    });
-  } catch {
-    throw new ApiError('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง', 'NETWORK');
+    try {
+      res = await fetch(CFG.GAS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, payload: payload || {}, session }),
+        redirect: 'follow',
+        signal: ctl.signal
+      });
+      if (!res.ok) throw new ApiError('เซิร์ฟเวอร์ตอบกลับผิดพลาด (HTTP ' + res.status + ')', 'HTTP_' + res.status);
+      text = await res.text();
+    } catch (e) {
+      if (e instanceof ApiError) throw e;
+      if (e && e.name === 'AbortError') {
+        throw new ApiError('เซิร์ฟเวอร์ตอบช้าเกินไป — ถ้ากำลังบันทึกข้อมูล ให้กดซิงก์ดูก่อนว่าบันทึกสำเร็จแล้วหรือยัง จึงค่อยลองซ้ำ', 'TIMEOUT');
+      }
+      throw new ApiError('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง', 'NETWORK');
+    }
+  } finally {
+    clearTimeout(timer);
   }
 
-  if (!res.ok) throw new ApiError('เซิร์ฟเวอร์ตอบกลับผิดพลาด (HTTP ' + res.status + ')', 'HTTP_' + res.status);
-
-  const text = await res.text();
   let body;
   try { body = JSON.parse(text); }
   catch {
